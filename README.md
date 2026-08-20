@@ -21,6 +21,14 @@
 
 ---
 
+
+<img width="1180" height="960" alt="IMG_20260820_172011" src="https://github.com/user-attachments/assets/d28175d2-3230-4bf8-9ca5-d78eda3706e6" />
+<img width="1172" height="720" alt="IMG_20260820_172305" src="https://github.com/user-attachments/assets/3e157991-e08d-40dc-8b89-f64798751d5d" />
+<img width="1192" height="1000" alt="IMG_20260820_172245" src="https://github.com/user-attachments/assets/8f2584ea-d313-4617-abf2-330239caedf6" />
+<img width="1220" height="984" alt="IMG_20260820_172212" src="https://github.com/user-attachments/assets/27cd4aaf-1e4b-4b6d-938a-2fdeebd1a8b2" />
+<img width="1196" height="988" alt="IMG_20260820_172147" src="https://github.com/user-attachments/assets/c26d653e-67c9-457e-be23-692dc04fde7f" />
+
+
 ## 二、快速开始（源码运行）
 
 ### 1. 环境要求
