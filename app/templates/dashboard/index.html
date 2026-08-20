@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}数据看板{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>数据看板</h1>
+  <span style="color:var(--muted)">统计基准日：{{ d.today }}（打开页面时实时计算）</span>
+</div>
+
+{# ---------------- 总览卡片 ---------------- #}
+<div class="stat-cards">
+  <div class="stat-card">
+    <div class="num">{{ d.total }}</div>
+    <div class="lbl">员工总数</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">{{ d.employed }}</div>
+    <div class="lbl">在职（已转正）</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">{{ d.probation }}</div>
+    <div class="lbl">试用期</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:var(--muted)">{{ d.resigned }}</div>
+    <div class="lbl">累计离职</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:#16a34a">{{ d.recent_hired }}</div>
+    <div class="lbl">近 {{ d.recent_days }} 天入职</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:var(--danger)">{{ d.recent_resigned }}</div>
+    <div class="lbl">近 {{ d.recent_days }} 天离职</div>
+  </div>
+</div>
+
+{# ---------------- 入离职趋势 ---------------- #}
+<div class="dash-grid">
+  <section class="card">
+    <h2 style="margin-top:0">近 12 个月入职趋势</h2>
+    <div class="bars">
+      {% for t in d.trend %}
+      <div class="bar-col" title="{{ t.label }} 入职 {{ t.hired }} 人">
+        <div class="bar-value">{{ t.hired or '' }}</div>
+        <div class="bar" style="height:{{ (t.hired / d.trend_max * d.bar_max_percent)|round }}%"></div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="bar-labels">
+      {% for t in d.trend %}<div class="bar-label">{{ t.month }}月</div>{% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">近 12 个月离职趋势</h2>
+    <div class="bars">
+      {% for t in d.trend %}
+      <div class="bar-col" title="{{ t.label }} 离职 {{ t.resigned }} 人">
+        <div class="bar-value">{{ t.resigned or '' }}</div>
+        <div class="bar bar-resigned" style="height:{{ (t.resigned / d.trend_max * d.bar_max_percent)|round }}%"></div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="bar-labels">
+      {% for t in d.trend %}<div class="bar-label">{{ t.month }}月</div>{% endfor %}
+    </div>
+  </section>
+</div>
+
+{# ---------------- 分布 ---------------- #}
+<div class="dash-grid">
+  <section class="card">
+    <h2 style="margin-top:0">组织人数分布（在职）</h2>
+    {% if d.org_dist %}
+      {% for item in d.org_dist %}
+      <div class="hbar-row">
+        <div class="hbar-name" title="{{ item.name }}">{{ item.name }}</div>
+        <div class="hbar-track"><div class="hbar-fill" style="width:{{ (item.count / d.org_dist_max * 100)|round }}%"></div></div>
+        <div class="hbar-num">{{ item.count }}</div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p style="color:var(--muted)">暂无组织节点或未挂靠员工。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">公司主体分布（在职）</h2>
+    {% if d.company_dist %}
+      {% for item in d.company_dist %}
+      <div class="hbar-row">
+        <div class="hbar-name" title="{{ item.name }}">{{ item.name }}</div>
+        <div class="hbar-track"><div class="hbar-fill" style="width:{{ (item.count / d.company_dist_max * 100)|round }}%; background:#8b5cf6"></div></div>
+        <div class="hbar-num">{{ item.count }}</div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p style="color:var(--muted)">暂无在职员工。</p>
+    {% endif %}
+  </section>
+</div>
+
+<p style="color:var(--muted); font-size:12px">
+  说明：入职/离职趋势按员工的入职日期、离职日期所在月份统计；组织人数分布按所选层级的子树汇总在职（含试用期）员工。
+</p>
+{% endblock %}

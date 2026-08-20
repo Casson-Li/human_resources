@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}{{ employee.name }} - 员工详情{% endblock %}
+
+{% macro item(label, value) %}
+<div class="item">
+  <dt>{{ label }}</dt>
+  <dd>{% if value is none or value == '' %}<span class="empty">—</span>{% else %}{{ value }}{% endif %}</dd>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <h1>
+    {{ employee.name }}
+    <span class="badge badge-{{ employee.status }}" style="vertical-align:middle">{{ employee.status_label }}</span>
+  </h1>
+  <div>
+    <a class="btn btn-primary" href="{{ url_for('employees.edit_view', emp_id=employee.id) }}">编辑</a>
+    <a class="btn" href="{{ url_for('employees.list_view') }}">返回列表</a>
+  </div>
+</div>
+
+{% if quality_warnings %}
+<div class="flash flash-warning" style="border-left:4px solid var(--warning)">
+  <strong>该档案有待完善项（{{ quality_warnings|length }}）：</strong>
+  {{ quality_warnings|join('；') }}。
+  <a href="{{ url_for('employees.edit_view', emp_id=employee.id) }}" style="color:var(--primary)">点击编辑修改</a>
+</div>
+{% endif %}
+
+{% if employee.status == 'probation' %}
+<details class="action-box">
+  <summary>办理转正</summary>
+  <form class="action-body" method="post" action="{{ url_for('employees.regularize', emp_id=employee.id) }}">
+    <div class="field">
+      <label>转正日期 <span class="req">*</span></label>
+      <input type="date" name="regularize_date" required>
+    </div>
+    <button class="btn btn-primary" type="submit"
+            onclick="return confirm('确认为「{{ employee.name }}」办理转正吗？')">确认转正</button>
+  </form>
+</details>
+{% endif %}
+
+{% if employee.status in ('probation', 'employed') %}
+<details class="action-box">
+  <summary>办理离职</summary>
+  <form class="action-body" method="post" action="{{ url_for('employees.resign', emp_id=employee.id) }}">
+    <div class="field">
+      <label>离职日期 <span class="req">*</span></label>
+      <input type="date" name="leave_date" required>
+    </div>
+    <div class="field" style="flex:1; min-width:240px">
+      <label>离职原因</label>
+      <input type="text" name="leave_reason" maxlength="500" placeholder="选填">
+    </div>
+    <button class="btn btn-danger" type="submit"
+            onclick="return confirm('确认办理「{{ employee.name }}」离职吗？档案将保留。')">确认离职</button>
+  </form>
+</details>
+{% endif %}
+
+<fieldset class="section" style="margin-top:16px">
+  <legend>基本信息</legend>
+  <dl class="detail">
+    {{ item('工号', employee.emp_no) }}
+    {{ item('姓名', employee.name) }}
+    {{ item('性别', employee.gender) }}
+    {{ item('出生日期', employee.birth_date) }}
+    {{ item('年龄', employee.age) }}
+    {{ item('民族', employee.ethnicity) }}
+    {{ item('籍贯', employee.native_place) }}
+    {{ item('婚姻状况', employee.marital_status) }}
+  </dl>
+</fieldset>
+
+<fieldset class="section">
+  <legend>联系与身份</legend>
+  <dl class="detail">
+    {{ item('联系电话', employee.phone) }}
+    {{ item('身份证号', employee.id_card_no) }}
+    {{ item('工作城市', employee.work_city) }}
+    {{ item('身份证地址', employee.id_card_address) }}
+    {{ item('现居详细地址', employee.current_address) }}
+    {{ item('紧急联系人', employee.emergency_contact) }}
+    {{ item('与紧急联系人关系', employee.emergency_relation) }}
+    {{ item('紧急联系人电话', employee.emergency_phone) }}
+  </dl>
+</fieldset>
+
+<fieldset class="section">
+  <legend>任职信息</legend>
+  <dl class="detail">
+    {{ item('公司主体', employee.company.name if employee.company else none) }}
+    {{ item('地区', employee.region.name if employee.region else none) }}
+    {{ item('所属组织', employee.org_node.path_label() if employee.org_node else none) }}
+    {{ item('岗位名称', employee.position.name if employee.position else none) }}
+    {{ item('职级', employee.job_grade.name if employee.job_grade else none) }}
+    {% if led_nodes %}
+      {{ item('负责的组织', led_nodes | map(attribute='name') | join('、')) }}
+    {% endif %}
+  </dl>
+</fieldset>
+
+<fieldset class="section">
+  <legend>时间与合同</legend>
+  <dl class="detail">
+    {{ item('入职日期', employee.hire_date) }}
+    {{ item('司龄（年）', employee.tenure_years) }}
+    {{ item('转正日期', employee.regularize_date) }}
+    {{ item('合同类型', employee.contract_type) }}
+    {{ item('合同起始时间', employee.contract_start) }}
+    {{ item('合同终止时间', employee.contract_end) }}
+    {{ item('合同剩余天数', employee.contract_remaining_days) }}
+    {{ item('续签合同起始时间', employee.contract_renew_start) }}
+    {{ item('合同签署次数', employee.contract_sign_count) }}
+    {% if employee.status == 'resigned' %}
+      {{ item('离职日期', employee.leave_date) }}
+      {{ item('离职原因', employee.leave_reason) }}
+    {% endif %}
+  </dl>
+</fieldset>
+
+<fieldset class="section">
+  <legend>教育与经历</legend>
+  <dl class="detail">
+    {{ item('最高学历', employee.education) }}
+    {{ item('毕业院校', employee.school) }}
+    {{ item('专业', employee.major) }}
+  </dl>
+</fieldset>
+
+<fieldset class="section">
+  <legend>薪资与账户</legend>
+  <dl class="detail">
+    {{ item('薪资', employee.salary) }}
+    {{ item('社保电脑号', employee.social_security_no) }}
+    {{ item('社保购买地', employee.social_security_location) }}
+    {{ item('开户银行', employee.bank_name) }}
+    {{ item('银行账号', employee.bank_account) }}
+  </dl>
+</fieldset>
+
+<fieldset class="section">
+  <legend>其他</legend>
+  <dl class="detail">
+    {{ item('政治面貌', employee.political_status) }}
+    {{ item('应聘渠道', employee.recruit_channel) }}
+    {{ item('考核类型', employee.assessment_type) }}
+  </dl>
+</fieldset>
+
+<details class="action-box" style="border-color:var(--danger); margin-top:16px">
+  <summary style="color:var(--danger)">删除该员工（危险操作）</summary>
+  <form class="action-body" method="post" action="{{ url_for('employees.delete', emp_id=employee.id) }}">
+    <p style="color:var(--danger); line-height:1.7">
+      将<strong>物理删除</strong>「{{ employee.name }}」（{{ employee.emp_no }}）的档案，<strong>不可恢复</strong>。
+      若该员工是某些组织的负责人，其负责人会被清空（组织节点保留）。
+      如果只是离职，请用上方"办理离职"，档案会保留。
+    </p>
+    <button class="btn btn-danger" type="submit"
+            onclick="return confirm('确认删除「{{ employee.name }}」（{{ employee.emp_no }}）？\n\n这是物理删除，无法恢复！')">确认删除</button>
+  </form>
+</details>
+{% endblock %}

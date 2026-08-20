@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Excel 导入{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Excel 导入员工花名册</h1>
+</div>
+
+<section class="card">
+  <h2 style="margin-top:0">第一步：准备文件</h2>
+  <p style="color:var(--muted)">
+    还没有现成的表格？下载模板，照着填写后再上传。列的顺序无所谓，系统按列头名称识别。
+  </p>
+  <a class="btn" href="{{ url_for('data.download_template') }}">⬇ 下载导入模板（.xlsx）</a>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0">第二步：上传文件</h2>
+  <form method="post" action="{{ url_for('data.preview') }}" enctype="multipart/form-data">
+    <div class="field" style="max-width:480px">
+      <label for="file">选择花名册文件（.xlsx 或 .xls）</label>
+      <input type="file" id="file" name="file" accept=".xlsx,.xls" required>
+    </div>
+    <div class="field" style="margin-top:12px">
+      <label style="display:flex; gap:8px; align-items:center; color:var(--text)">
+        <input type="checkbox" name="update_existing" value="1" style="width:auto">
+        工号已存在时更新已有员工（默认不勾选：跳过已存在的工号）
+      </label>
+    </div>
+    <p class="hint" style="color:var(--muted); font-size:12px">
+      上传后不会立即写入数据库——系统会先解析并给出预览报告，确认后才正式导入。
+    </p>
+    <div class="form-actions" style="margin-top:8px">
+      <button class="btn btn-primary" type="submit">解析并预览</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0">导入规则说明</h2>
+  <ul style="color:var(--muted); line-height:1.9; margin:0; padding-left:20px">
+    <li>必填列：<strong>工号、姓名</strong>；工号在文件内重复、或两列缺失的行会报错不导入。</li>
+    <li><strong>多个工作表都会导入</strong>：在职花名册、离职花名册可以放在同一个文件的不同工作表里；
+        表名含"离职"的工作表，没填状态的行自动按离职导入。</li>
+    <li>公司主体、地区、岗位名称、职级：系统里没有的名称会<strong>自动创建字典项</strong>。
+        公司主体列也可以叫"单位名称 / 所属公司 / 公司名称"，会自动识别；不同成员属于不同公司也能正确归入各自公司主体。</li>
+    <li>事业群、中心、部门：按名称自动建立/复用组织层级。</li>
+    <li>状态列可留空：有离职日期按"离职"，有转正日期按"在职"，否则按"试用期"。</li>
+    <li>出错行不影响其他行导入，预览与结果页都会逐行列出原因。</li>
+  </ul>
+</section>
+{% endblock %}

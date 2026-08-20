@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}员工档案{% endblock %}
+
+{% macro page_url(p) -%}
+{{ url_for('employees.list_view', page=p, tab=tab, q=q or None, sort=sort, dir=direction,
+           company=company_id or None, business_group=business_group_id or None,
+           department=department_id or None, org_node=org_node_id or None) }}
+{%- endmacro %}
+
+{% macro th(label, field) -%}
+<th>
+  {% if sort == field %}
+    <a class="sort" href="{{ url_for('employees.list_view', tab=tab, q=q or None, sort=field,
+        dir='desc' if direction == 'asc' else 'asc',
+        company=company_id or None, business_group=business_group_id or None,
+        department=department_id or None, org_node=org_node_id or None) }}">{{ label }} {{ '▼' if direction == 'desc' else '▲' }}</a>
+  {% else %}
+    <a class="sort" href="{{ url_for('employees.list_view', tab=tab, q=q or None, sort=field, dir='asc',
+        company=company_id or None, business_group=business_group_id or None,
+        department=department_id or None, org_node=org_node_id or None) }}">{{ label }}</a>
+  {% endif %}
+</th>
+{%- endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <h1>员工档案</h1>
+  <a class="btn btn-primary" href="{{ url_for('employees.new_view') }}">＋ 新增员工</a>
+</div>
+
+{% if org_node_id %}
+<div class="flash flash-info">
+  正在查看组织「<strong>{{ org_node_label }}</strong>」及其下属节点的成员。
+  <a href="{{ url_for('employees.list_view', tab=tab) }}" style="color:var(--primary)">清除该筛选</a>
+</div>
+{% endif %}
+
+<div class="tabs">
+  <a href="{{ url_for('employees.list_view', tab='active', q=q or None, company=company_id or None, business_group=business_group_id or None, department=department_id or None, org_node=org_node_id or None) }}"
+     class="{% if tab == 'active' %}active{% endif %}">在职名单 <span class="count">({{ counts.active }})</span></a>
+  <a href="{{ url_for('employees.list_view', tab='resigned', q=q or None, company=company_id or None, business_group=business_group_id or None, department=department_id or None, org_node=org_node_id or None) }}"
+     class="{% if tab == 'resigned' %}active{% endif %}">离职 <span class="count">({{ counts.resigned }})</span></a>
+  <a href="{{ url_for('employees.list_view', tab='all', q=q or None, company=company_id or None, business_group=business_group_id or None, department=department_id or None, org_node=org_node_id or None) }}"
+     class="{% if tab == 'all' %}active{% endif %}">全部 <span class="count">({{ counts.all }})</span></a>
+</div>
+
+<div class="toolbar">
+  <form method="get" action="{{ url_for('employees.list_view') }}">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    {% if org_node_id %}<input type="hidden" name="org_node" value="{{ org_node_id }}">{% endif %}
+    <input type="text" name="q" value="{{ q }}" placeholder="搜索姓名 / 工号 / 电话" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px">
+    <select name="company" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px">
+      <option value="">公司主体：全部</option>
+      {% for it in companies %}
+        <option value="{{ it.id }}" {% if company_id == it.id %}selected{% endif %}>{{ it.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="org_node" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px">
+      <option value="">组织：全部</option>
+      {% for id, label in org_options %}
+        <option value="{{ id }}" {% if org_node_id == id %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn" type="submit">查询</button>
+    {% if q or company_id or business_group_id or department_id or org_node_id %}
+      <a class="btn" href="{{ url_for('employees.list_view', tab=tab) }}">清除</a>
+    {% endif %}
+  </form>
+</div>
+
+<form method="post" action="{{ url_for('employees.batch_delete') }}" id="batch-form">
+  <input type="hidden" name="back" value="{{ request.query_string.decode() }}">
+  <div style="display:flex; gap:12px; align-items:center; margin-bottom:10px">
+    <button class="btn btn-sm btn-danger" type="submit">批量删除所选</button>
+    <span id="batch-count" style="color:var(--muted); font-size:13px">已选 0 人</span>
+    <span style="color:var(--muted); font-size:12px">勾选左侧复选框多选；翻页不保留勾选，可按筛选缩小范围后再选</span>
+  </div>
+  <div class="card" style="padding:0; overflow-x:auto">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th style="width:32px"><input type="checkbox" id="select-all" title="全选本页" style="width:auto"></th>
+          {{ th('工号', 'emp_no') }}
+          {{ th('姓名', 'name') }}
+          <th>公司主体</th>
+          <th>部门</th>
+          <th>岗位名称</th>
+          {{ th('入职日期', 'hire_date') }}
+          <th>状态</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in employees %}
+        <tr>
+          <td><input type="checkbox" name="emp_ids" value="{{ e.id }}" class="row-select" style="width:auto"></td>
+          <td>{{ e.emp_no }}</td>
+          <td><a href="{{ url_for('employees.detail_view', emp_id=e.id) }}" style="color:var(--primary);text-decoration:none;font-weight:600">{{ e.name }}</a></td>
+          <td>{{ e.company.name if e.company else '' }}</td>
+          <td>{{ e.org_node.name if e.org_node else '' }}</td>
+          <td>{{ e.position.name if e.position else '' }}</td>
+          <td>{{ e.hire_date or '' }}</td>
+          <td><span class="badge badge-{{ e.status }}">{{ status_labels[e.status] }}</span></td>
+          <td>
+            <a class="btn btn-sm" href="{{ url_for('employees.detail_view', emp_id=e.id) }}">查看</a>
+            <a class="btn btn-sm" href="{{ url_for('employees.edit_view', emp_id=e.id) }}">编辑</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align:center; color:var(--muted); padding:40px">
+            {% if total == 0 and not q and not company_id and not business_group_id and not department_id and not org_node_id %}
+              还没有员工档案，点右上角「新增员工」开始录入
+            {% else %}
+              没有符合条件的员工
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+
+{% if pages > 1 %}
+<div class="pagination">
+  {% if page > 1 %}<a href="{{ page_url(page - 1) }}">上一页</a>{% endif %}
+  {% for p in range(1, pages + 1) %}
+    {% if p == page %}
+      <span class="current">{{ p }}</span>
+    {% elif p == 1 or p == pages or (p >= page - 3 and p <= page + 3) %}
+      <a href="{{ page_url(p) }}">{{ p }}</a>
+    {% elif p == page - 4 or p == page + 4 %}
+      <span style="border:none;background:none">…</span>
+    {% endif %}
+  {% endfor %}
+  {% if page < pages %}<a href="{{ page_url(page + 1) }}">下一页</a>{% endif %}
+  <span class="info">共 {{ total }} 人，第 {{ page }} / {{ pages }} 页</span>
+</div>
+{% endif %}
+
+<script>
+(function () {
+  var selectAll = document.getElementById('select-all');
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.row-select'));
+  var countEl = document.getElementById('batch-count');
+  var form = document.getElementById('batch-form');
+
+  function update() {
+    var n = document.querySelectorAll('.row-select:checked').length;
+    if (countEl) countEl.textContent = '已选 ' + n + ' 人';
+    if (selectAll) {
+      selectAll.checked = rows.length > 0 && n === rows.length;
+      selectAll.indeterminate = n > 0 && n < rows.length;
+    }
+  }
+  if (selectAll) {
+    selectAll.addEventListener('change', function () {
+      rows.forEach(function (cb) { cb.checked = selectAll.checked; });
+      update();
+    });
+  }
+  rows.forEach(function (cb) { cb.addEventListener('change', update); });
+  if (form) {
+    form.addEventListener('submit', function (ev) {
+      var n = document.querySelectorAll('.row-select:checked').length;
+      if (n === 0) {
+        ev.preventDefault();
+        alert('请先勾选要删除的员工');
+        return;
+      }
+      if (!confirm('确定删除所选 ' + n + ' 名员工的档案吗？\n\n此操作不可恢复！')) {
+        ev.preventDefault();
+      }
+    });
+  }
+  update();
+})();
+</script>
+{% endblock %}

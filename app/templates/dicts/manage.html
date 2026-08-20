@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}字典管理 - {{ categories[category] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>字典管理</h1>
+</div>
+
+<div class="dict-layout">
+  <aside class="dict-menu">
+    {% for code, label in categories.items() %}
+      <a href="{{ url_for('dicts.category_view', category=code) }}"
+         class="{% if code == category %}active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </aside>
+
+  <section class="card">
+    <h2 style="margin-top:0">{{ categories[category] }}</h2>
+
+    <form class="add-dict" method="post" action="{{ url_for('dicts.add_item', category=category) }}">
+      <input type="text" name="name" maxlength="100" placeholder="输入新条目名称，回车添加" required>
+      <button class="btn btn-primary" type="submit">添加</button>
+    </form>
+
+    {% if items %}
+    <table class="grid">
+      <thead>
+        <tr>
+          <th style="width:34%">名称</th>
+          <th>状态</th>
+          <th>引用数</th>
+          <th style="width:38%">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>
+            <form method="post" action="{{ url_for('dicts.rename_item', item_id=item.id) }}"
+                  style="display:flex; gap:6px">
+              <input type="text" name="name" value="{{ item.name }}" maxlength="100"
+                     style="flex:1; padding:5px 8px; border:1px solid var(--border); border-radius:5px">
+              <button class="btn btn-sm" type="submit">改名</button>
+            </form>
+          </td>
+          <td>
+            {% if item.is_active %}
+              <span class="badge badge-active">启用</span>
+            {% else %}
+              <span class="badge badge-disabled">停用</span>
+            {% endif %}
+          </td>
+          <td>{{ usage.get(item.id, 0) }}</td>
+          <td>
+            <form method="post" action="{{ url_for('dicts.toggle_item', item_id=item.id) }}"
+                  style="display:inline">
+              <button class="btn btn-sm" type="submit">{{ '停用' if item.is_active else '启用' }}</button>
+            </form>
+            {% if usage.get(item.id, 0) == 0 %}
+            <form method="post" action="{{ url_for('dicts.delete_item', item_id=item.id) }}"
+                  style="display:inline"
+                  onsubmit="return confirm('确定删除「{{ item.name }}」吗？')">
+              <button class="btn btn-sm btn-danger" type="submit">删除</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p style="color:var(--muted)">还没有条目，请在上方添加。</p>
+    {% endif %}
+
+    <p class="hint" style="color:var(--muted); font-size:12px; margin-top:14px">
+      提示：被引用（员工档案或编制）的条目不能删除，只能停用；停用后不会再出现在下拉选项中，但不影响已有数据。
+    </p>
+  </section>
+</div>
+{% endblock %}

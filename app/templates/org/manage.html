@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}组织架构与人员编制{% endblock %}
+
+{# ================= 可视组织图：递归卡片 ================= #}
+{% macro chart_node(node) %}
+<li>
+  <div class="org-card">
+    <span class="org-card-type">{{ node.type_label }}</span>
+    <div class="org-card-name"><a href="{{ url_for('employees.list_view', org_node=node.id) }}" title="查看该节点及下属成员">{{ node.name }}</a></div>
+    <div class="org-card-leader">
+      负责人：{% if node.leader %}<a href="{{ url_for('employees.detail_view', emp_id=node.leader.id) }}">{{ node.leader.name }}</a>{% if node.leader.position %}<span class="org-card-pos">（{{ node.leader.position.name }}）</span>{% endif %}{% elif node.leader_text %}{{ node.leader_text }}{% else %}<span class="empty">—</span>{% endif %}
+    </div>
+    <div class="org-card-count"><a href="{{ url_for('employees.list_view', org_node=node.id) }}">在职 {{ headcount.get(node.id, 0) }} 人</a></div>
+  </div>
+  {% if chart_children.get(node.id) %}
+  <ul>
+    {% for child in chart_children[node.id] %}
+      {{ chart_node(child) }}
+    {% endfor %}
+  </ul>
+  {% endif %}
+</li>
+{% endmacro %}
+
+{# ================= 编制行表单字段 ================= #}
+{% macro plan_fields(plan=None) %}
+<div class="field">
+  <label>组织节点 <span class="req">*</span></label>
+  <select name="org_node_id" required>
+    <option value="">— 请选择 —</option>
+    {% for n in all_nodes %}
+      <option value="{{ n.id }}" {% if plan and plan.org_node_id == n.id %}selected{% endif %}>
+        {{ n.path_label() }}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+<div class="field">
+  <label>职级</label>
+  <select name="job_grade_id">
+    <option value="">— 请选择 —</option>
+    {% for it in job_grades %}
+      <option value="{{ it.id }}" {% if plan and plan.job_grade_id == it.id %}selected{% endif %}>
+        {{ it.name }}{% if not it.is_active %}（已停用）{% endif %}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+<div class="field">
+  <label>职位</label>
+  <select name="position_id">
+    <option value="">— 请选择 —</option>
+    {% for it in positions %}
+      <option value="{{ it.id }}" {% if plan and plan.position_id == it.id %}selected{% endif %}>
+        {{ it.name }}{% if not it.is_active %}（已停用）{% endif %}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+<div class="field">
+  <label>编制人数 <span class="req">*</span></label>
+  <input type="number" name="headcount" min="0" value="{{ plan.headcount if plan else 1 }}" required>
+</div>
+<div class="field">
+  <label>排班</label>
+  <select name="shift_type">
+    <option value="">— 请选择 —</option>
+    {% for s in shift_options %}
+      <option value="{{ s }}" {% if plan and plan.shift_type == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+</div>
+<div class="field wide2">
+  <label>简要职责</label>
+  <input type="text" name="duties" maxlength="500" value="{{ plan.duties or '' if plan else '' }}">
+</div>
+<div class="field wide2">
+  <label>备注（编制变化、拟到岗时间等）</label>
+  <input type="text" name="notes" maxlength="500" value="{{ plan.notes or '' if plan else '' }}">
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <h1>组织架构与人员编制</h1>
+</div>
+
+{# ======================= 可视组织图 ======================= #}
+<section class="card">
+  <h2 style="margin-top:0">组织架构图</h2>
+  {% if roots %}
+    <form method="get" action="{{ url_for('org.overview') }}" style="margin-bottom:8px">
+      <label style="display:flex; gap:8px; align-items:center; color:var(--muted); font-size:13px; cursor:pointer">
+        <input type="checkbox" name="show_empty" value="1" {% if show_empty %}checked{% endif %}
+               onchange="this.form.submit()" style="width:auto">
+        显示无在职人员的节点（默认隐藏整个分支都没有在职人员的节点）
+      </label>
+    </form>
+    {% if chart_roots %}
+      <div class="orgchart-scroll">
+        <ul class="orgchart">
+          {% for root in chart_roots %}
+            {{ chart_node(root) }}
+          {% endfor %}
+        </ul>
+      </div>
+      <p style="color:var(--muted); font-size:12px; margin-bottom:0">
+        提示：图表可左右滚动；点击负责人姓名可进入其员工档案。
+      </p>
+    {% else %}
+      <p style="color:var(--muted)">所有节点当前都没有在职人员，架构图为空。可勾选上方"显示无在职人员的节点"查看完整架构。</p>
+    {% endif %}
+  {% else %}
+    <p style="color:var(--muted)">还没有组织节点。请先在下方「节点管理」添加顶级节点（如"集团"），再逐级添加事业群 → 中心 → 部门。</p>
+  {% endif %}
+</section>
+
+{# ======================= 节点管理 ======================= #}
+<datalist id="node-type-suggestions">
+  {% for label in node_type_suggestions %}<option value="{{ label }}">{% endfor %}
+</datalist>
+
+{# 负责人候选：全页共享一份，输入姓名/工号即可筛选 #}
+<datalist id="leader-list">
+  {% for e in leader_candidates %}
+    <option value="{{ e.emp_no }} {{ e.name }}">
+  {% endfor %}
+</datalist>
+
+<section class="card">
+  <h2 style="margin-top:0">节点管理</h2>
+
+  <form method="post" action="{{ url_for('org.add_node') }}" class="toolbar" style="margin-bottom:10px">
+    <input type="text" name="name" placeholder="新建顶级节点名称（如：集团）" required maxlength="100"
+           style="padding:7px 10px;border:1px solid var(--border);border-radius:6px">
+    <input type="text" name="node_type" list="node-type-suggestions" value="公司" required maxlength="30"
+           placeholder="类型" title="可选常用类型，也可输入任意名称（如：集团、大区、门店）"
+           style="padding:7px 10px;border:1px solid var(--border);border-radius:6px;width:130px">
+    <button class="btn btn-primary" type="submit">添加顶级节点</button>
+  </form>
+
+  {% if flat_nodes %}
+  <table class="grid">
+    <thead>
+      <tr>
+        <th style="width:30%">节点</th>
+        <th>负责人</th>
+        <th>在职人数</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for node, depth in flat_nodes %}
+      <tr>
+        <td>
+          <span style="display:inline-block; margin-left:{{ depth * 18 }}px">
+            <span class="badge badge-orgtype">{{ node.type_label }}</span>
+            <strong>{{ node.name }}</strong>
+          </span>
+        </td>
+        <td>
+          {{ node.leader_display or '—' }}
+          <details class="leader-picker">
+            <summary>设置</summary>
+            <form method="post" action="{{ url_for('org.set_leader', node_id=node.id) }}" class="leader-form">
+              <input type="text" name="leader" list="leader-list" maxlength="50"
+                     placeholder="输入姓名/工号查员工；或填文字如：待定；留空清除"
+                     value="{% if node.leader %}{{ node.leader.emp_no }} {{ node.leader.name }}{% else %}{{ node.leader_text or '' }}{% endif %}">
+              <button class="btn btn-sm" type="submit">保存</button>
+            </form>
+          </details>
+        </td>
+        <td><a href="{{ url_for('employees.list_view', org_node=node.id) }}"
+               style="color:var(--primary);text-decoration:none" title="查看成员">{{ headcount.get(node.id, 0) }}</a></td>
+        <td>
+          <a class="btn btn-sm" href="{{ url_for('employees.list_view', org_node=node.id) }}">成员</a>
+          <details class="org-actions" style="display:inline-block">
+            <summary>操作</summary>
+            <div class="org-action-body">
+              <form method="post" action="{{ url_for('org.add_node') }}" class="org-action-form">
+                <input type="hidden" name="parent_id" value="{{ node.id }}">
+                <input type="text" name="name" placeholder="下级名称" required maxlength="100" style="width:120px">
+                <input type="text" name="node_type" list="node-type-suggestions"
+                       value="{{ default_child_label(node.node_type) }}" required maxlength="30"
+                       title="可选常用类型，也可输入任意名称" style="width:90px">
+                <button class="btn btn-sm" type="submit">添加下级</button>
+              </form>
+              <form method="post" action="{{ url_for('org.rename_node', node_id=node.id) }}" class="org-action-form">
+                <input type="text" name="name" value="{{ node.name }}" required maxlength="100" style="width:120px">
+                <input type="text" name="node_type" list="node-type-suggestions"
+                       value="{{ node.type_label }}" maxlength="30"
+                       title="类型（可修改）" style="width:90px">
+                <button class="btn btn-sm" type="submit">保存</button>
+              </form>
+              <form method="post" action="{{ url_for('org.delete_node', node_id=node.id) }}"
+                    onsubmit="return confirm('确定删除「{{ node.name }}」吗？')">
+                <button class="btn btn-sm btn-danger" type="submit">删除</button>
+              </form>
+            </div>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <p style="color:var(--muted); font-size:12px; margin-bottom:0">
+    提示：有下级节点、挂靠员工或编制行的节点不能删除。
+    设置负责人：输入姓名或工号可从候选中快速查找员工；输入匹配不上的文字（如"待定"）按文字保存；留空保存即清除。
+    节点类型不限于公司/事业群/中心/部门，可按贵司架构输入任意名称（如大区、门店、项目组）。
+  </p>
+</section>
+
+{# ======================= 人员编制 ======================= #}
+<section class="card">
+  <h2 style="margin-top:0">职位及人员编制</h2>
+
+  {% set total_hc = plan_stats | sum(attribute='plan.headcount') %}
+  {% set total_actual = plan_stats | sum(attribute='actual') %}
+  {% set n_short = plan_stats | selectattr('state', 'equalto', 'short') | list | length %}
+  {% set n_over = plan_stats | selectattr('state', 'equalto', 'over') | list | length %}
+  <p style="color:var(--muted)">
+    编制合计 <strong>{{ total_hc }}</strong> 人 · 在岗合计 <strong>{{ total_actual }}</strong> 人
+    {% if n_short %} · <span style="color:var(--warning)">缺编 {{ n_short }} 行</span>{% endif %}
+    {% if n_over %} · <span style="color:var(--danger)">超编 {{ n_over }} 行</span>{% endif %}
+  </p>
+
+  <details {% if not plan_stats %}open{% endif %} style="margin-bottom:14px">
+    <summary style="cursor:pointer; font-weight:600; color:var(--primary)">＋ 添加编制行</summary>
+    <form method="post" action="{{ url_for('org.add_plan') }}" class="form-grid" style="margin-top:12px">
+      {{ plan_fields() }}
+      <div class="field">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" type="submit">添加</button>
+      </div>
+    </form>
+  </details>
+
+  {% if plan_stats %}
+    {% for row in plan_stats %}
+    {% set plan = row.plan %}
+    <div class="plan-card">
+      <form method="post" action="{{ url_for('org.edit_plan', plan_id=plan.id) }}" class="form-grid">
+        {{ plan_fields(plan) }}
+        <div class="field">
+          <label>&nbsp;</label>
+          <button class="btn" type="submit">保存</button>
+        </div>
+      </form>
+      <div class="plan-status">
+        在岗 <strong>{{ row.actual }}</strong> / 编制 <strong>{{ plan.headcount }}</strong>
+        {% if row.state == 'full' %}<span class="badge badge-employed">满编</span>
+        {% elif row.state == 'short' %}<span class="badge badge-probation">缺编 {{ plan.headcount - row.actual }}</span>
+        {% else %}<span class="badge badge-resigned" style="background:#fee2e2;color:#991b1b">超编 {{ row.actual - plan.headcount }}</span>
+        {% endif %}
+        <form method="post" action="{{ url_for('org.delete_plan', plan_id=plan.id) }}"
+              onsubmit="return confirm('确定删除这条编制吗？')" style="display:inline; margin-left:10px">
+          <button class="btn btn-sm btn-danger" type="submit">删除</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p style="color:var(--muted)">还没有编制行。展开上方"添加编制行"，选择组织节点和职位即可。</p>
+  {% endif %}
+
+  <p style="color:var(--muted); font-size:12px; margin-bottom:0">
+    提示：在岗人数 = 该节点（含试用期）员工中匹配该职位的人数，实时统计，无需维护。
+  </p>
+</section>
+{% endblock %}

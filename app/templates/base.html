@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">{{ app_name }}</div>
+      <nav class="nav">
+        <a href="{{ url_for('dashboard.index') }}"
+           class="{% if request.blueprint == 'dashboard' %}active{% endif %}">数据看板</a>
+        <a href="{{ url_for('employees.list_view') }}"
+           class="{% if request.blueprint == 'employees' %}active{% endif %}">员工档案</a>
+        <a href="{{ url_for('org.overview') }}"
+           class="{% if request.blueprint == 'org' %}active{% endif %}">组织架构</a>
+        <a href="{{ url_for('reminders.list_view') }}"
+           class="{% if request.blueprint == 'reminders' %}active{% endif %}">待办提醒{% if nav_reminder_count %}<span class="badge-dot">{{ nav_reminder_count }}</span>{% endif %}</a>
+        <a href="{{ url_for('data.import_page') }}"
+           class="{% if request.blueprint == 'data' %}active{% endif %}">Excel 导入</a>
+        <a href="{{ url_for('dicts.category_view', category='company') }}"
+           class="{% if request.blueprint == 'dicts' %}active{% endif %}">字典管理</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <span>{{ app_name }} v{{ app_version }}</span>
+    <span class="footer-hint">程序运行中，请勿关闭程序窗口</span>
+  </footer>
+</body>
+</html>

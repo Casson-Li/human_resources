@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+
+{% macro field_text(name, label, required=False, type='text', ph='', cls='') %}
+<div class="field {{ cls }}">
+  <label for="f_{{ name }}">{{ label }}{% if required %} <span class="req">*</span>{% endif %}</label>
+  <input id="f_{{ name }}" type="{{ type }}" name="{{ name }}" value="{{ form.get(name, '') }}"
+         {% if required %}required{% endif %} {% if ph %}placeholder="{{ ph }}"{% endif %}>
+</div>
+{% endmacro %}
+
+{% macro field_select(name, label, opts) %}
+<div class="field">
+  <label for="f_{{ name }}">{{ label }}</label>
+  <select id="f_{{ name }}" name="{{ name }}">
+    <option value="">— 请选择 —</option>
+    {% for opt in opts %}
+      <option value="{{ opt }}" {% if form.get(name) == opt %}selected{% endif %}>{{ opt }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% macro field_dict(name, label) %}
+<div class="field">
+  <label for="f_{{ name }}">{{ label }}</label>
+  <select id="f_{{ name }}" name="{{ name }}">
+    <option value="">— 请选择 —</option>
+    {% for it in options[name] %}
+      <option value="{{ it.id }}" {% if form.get(name)|string == it.id|string %}selected{% endif %}>
+        {{ it.name }}{% if not it.is_active %}（已停用）{% endif %}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <h1>{{ title }}</h1>
+  {% if employee %}
+    <a class="btn" href="{{ url_for('employees.detail_view', emp_id=employee.id) }}">返回详情</a>
+  {% else %}
+    <a class="btn" href="{{ url_for('employees.list_view') }}">返回列表</a>
+  {% endif %}
+</div>
+
+<form method="post" action="{{ action }}">
+
+  <fieldset class="section">
+    <legend>基本信息</legend>
+    <div class="form-grid">
+      {{ field_text('emp_no', '工号', required=True, ph='手动填写，唯一') }}
+      {{ field_text('name', '姓名', required=True) }}
+      {{ field_select('gender', '性别', enum_options.gender) }}
+      {{ field_text('birth_date', '出生日期', type='date') }}
+      {{ field_text('ethnicity', '民族', ph='如：汉族') }}
+      {{ field_text('native_place', '籍贯', ph='如：广东省') }}
+      {{ field_select('marital_status', '婚姻状况', enum_options.marital_status) }}
+    </div>
+  </fieldset>
+
+  <fieldset class="section">
+    <legend>联系与身份</legend>
+    <div class="form-grid">
+      {{ field_text('phone', '联系电话') }}
+      {{ field_text('id_card_no', '身份证号', ph='18 位') }}
+      {{ field_text('work_city', '工作城市') }}
+      {{ field_text('id_card_address', '身份证地址', cls='wide2') }}
+      {{ field_text('current_address', '现居详细地址', cls='wide2') }}
+      {{ field_text('emergency_contact', '紧急联系人') }}
+      {{ field_text('emergency_relation', '与紧急联系人关系') }}
+      {{ field_text('emergency_phone', '紧急联系人电话') }}
+    </div>
+  </fieldset>
+
+  <fieldset class="section">
+    <legend>任职信息</legend>
+    <div class="form-grid">
+      {{ field_dict('company', '公司主体') }}
+      {{ field_dict('region', '地区') }}
+      <div class="field">
+        <label for="f_org_node">所属组织（事业群/中心/部门）</label>
+        <select id="f_org_node" name="org_node">
+          <option value="">— 请选择 —</option>
+          {% for id, label in org_options %}
+            <option value="{{ id }}" {% if form.get('org_node')|string == id|string %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {{ field_dict('position', '岗位名称') }}
+      {{ field_dict('job_grade', '职级') }}
+    </div>
+    <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 0 0">
+      组织归属在「组织架构」页维护，公司主体/地区/岗位/职级的选项在「字典管理」中维护。
+    </p>
+  </fieldset>
+
+  <fieldset class="section">
+    <legend>时间与合同</legend>
+    <div class="form-grid">
+      {{ field_text('hire_date', '入职日期', type='date') }}
+      {{ field_text('regularize_date', '转正日期', type='date') }}
+      {{ field_select('contract_type', '合同类型', enum_options.contract_type) }}
+      {{ field_text('contract_start', '合同起始时间', type='date') }}
+      {{ field_text('contract_end', '合同终止时间', type='date') }}
+      {{ field_text('contract_renew_start', '续签合同起始时间', type='date') }}
+      {{ field_text('contract_sign_count', '合同签署次数', type='number', ph='如：1') }}
+      {% if employee and employee.status == 'resigned' %}
+        {{ field_text('leave_date', '离职日期', type='date') }}
+        <div class="field wide2">
+          <label for="f_leave_reason">离职原因</label>
+          <input id="f_leave_reason" type="text" name="leave_reason" value="{{ form.get('leave_reason', '') }}">
+        </div>
+      {% endif %}
+    </div>
+    {% if employee %}
+    <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 0 0">
+      当前状态：{{ employee.status_label }}。状态变更请使用详情页的「转正」「离职」操作，此处不提供手动修改。
+    </p>
+    {% else %}
+    <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 0 0">
+      新员工保存后初始状态为「试用期」。
+    </p>
+    {% endif %}
+  </fieldset>
+
+  <fieldset class="section">
+    <legend>教育与经历</legend>
+    <div class="form-grid">
+      {{ field_select('education', '最高学历', enum_options.education) }}
+      {{ field_text('school', '毕业院校') }}
+      {{ field_text('major', '专业') }}
+    </div>
+  </fieldset>
+
+  <fieldset class="section">
+    <legend>薪资与账户</legend>
+    <div class="form-grid">
+      {{ field_text('salary', '薪资', type='number', ph='元') }}
+      {{ field_text('social_security_no', '社保电脑号') }}
+      {{ field_text('social_security_location', '社保购买地') }}
+      {{ field_text('bank_name', '开户银行') }}
+      {{ field_text('bank_account', '银行账号') }}
+    </div>
+  </fieldset>
+
+  <fieldset class="section">
+    <legend>其他</legend>
+    <div class="form-grid">
+      {{ field_text('political_status', '政治面貌') }}
+      {{ field_text('recruit_channel', '应聘渠道') }}
+      {{ field_text('assessment_type', '考核类型') }}
+    </div>
+  </fieldset>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">保存</button>
+    {% if employee %}
+      <a class="btn" href="{{ url_for('employees.detail_view', emp_id=employee.id) }}">取消</a>
+    {% else %}
+      <a class="btn" href="{{ url_for('employees.list_view') }}">取消</a>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}

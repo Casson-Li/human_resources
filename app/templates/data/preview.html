@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}导入预览{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>导入预览</h1>
+  <a class="btn" href="{{ url_for('data.import_page') }}">返回</a>
+</div>
+
+<section class="card">
+  <p>
+    文件：<strong>{{ filename }}</strong>
+    {% if update_existing %}<span class="badge badge-probation">更新已有员工：开</span>{% endif %}
+  </p>
+  <p style="color:var(--muted); margin-bottom:0">
+    共读取 <strong>{{ plan.total }}</strong> 行 ——
+    将新增 <strong style="color:var(--success)">{{ plan['create']|length }}</strong> 人，
+    {% if update_existing %}更新 <strong>{{ plan['update']|length }}</strong> 人，{% endif %}
+    跳过 <strong>{{ plan['skip']|length }}</strong> 行，
+    出错 <strong style="color:{% if plan.errors %}var(--danger){% else %}var(--muted){% endif %}">{{ plan.errors|length }}</strong> 行，
+    带警告 <strong style="color:{% if plan.warning_rows %}#92400e{% else %}var(--muted){% endif %}">{{ plan.warning_rows|length }}</strong> 行（不影响导入）。
+    {% if plan.new_dicts or plan.new_org_nodes %}
+      将自动创建
+      {% for cat, names in plan.new_dicts.items() %}{{ names|length }} 个字典项{{ '、' if not loop.last }}{% endfor %}
+      {% if plan.new_org_nodes %}、{{ plan.new_org_nodes|length }} 个组织节点{% endif %}。
+    {% endif %}
+  </p>
+</section>
+
+{% if plan.new_dicts %}
+<section class="card">
+  <h2 style="margin-top:0">将自动创建的字典项</h2>
+  {% for cat, names in plan.new_dicts.items() %}
+    <p style="margin:6px 0"><strong>{{ {'company':'公司主体','region':'地区','position':'岗位名称','job_grade':'职级'}[cat] }}</strong>：
+      <span style="color:var(--muted)">{{ names|join('、') }}</span></p>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if plan.new_org_nodes %}
+<section class="card">
+  <h2 style="margin-top:0">将自动创建的组织节点</h2>
+  <p style="color:var(--muted); margin-bottom:0">{{ plan.new_org_nodes|join('、') }}</p>
+</section>
+{% endif %}
+
+{% if plan.warning_rows %}
+<section class="card" style="border-left:4px solid var(--warning)">
+  <h2 style="margin-top:0; color:#92400e">带格式警告的行（{{ plan.warning_rows|length }}）——照常导入，导入后请在员工详情页逐项修改</h2>
+  <details>
+    <summary style="cursor:pointer; color:var(--muted)">展开查看明细</summary>
+    <table class="grid" style="margin-top:8px">
+      <thead><tr><th>工作表</th><th>行号</th><th>工号</th><th>姓名</th><th>警告</th></tr></thead>
+      <tbody>
+        {% for rec in plan.warning_rows %}
+        <tr>
+          <td>{{ rec.sheet }}</td>
+          <td>{{ rec.row_no }}</td>
+          <td>{{ rec.fields.emp_no }}</td>
+          <td>{{ rec.fields.name }}</td>
+          <td style="color:#92400e">{{ rec.warnings|join('；') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+</section>
+{% endif %}
+
+{% if plan.errors %}
+<section class="card">
+  <h2 style="margin-top:0; color:var(--danger)">出错行（{{ plan.errors|length }}）——这些行不会导入</h2>  <table class="grid">
+    <thead><tr><th>工作表</th><th>行号</th><th>工号</th><th>姓名</th><th>问题</th></tr></thead>
+    <tbody>
+      {% for rec in plan.errors %}
+      <tr>
+        <td>{{ rec.sheet }}</td>
+        <td>{{ rec.row_no }}</td>
+        <td>{{ rec.fields.emp_no or '—' }}</td>
+        <td>{{ rec.fields.name or '—' }}</td>
+        <td style="color:var(--danger)">{{ rec.problems|join('；') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if plan.skip %}
+<section class="card">
+  <h2 style="margin-top:0">将跳过的行（{{ plan.skip|length }}）——工号已存在且未勾选"更新"</h2>
+  <table class="grid">
+    <thead><tr><th>工作表</th><th>行号</th><th>工号</th><th>姓名</th></tr></thead>
+    <tbody>
+      {% for rec in plan.skip %}
+      <tr><td>{{ rec.sheet }}</td><td>{{ rec.row_no }}</td><td>{{ rec.fields.emp_no }}</td><td>{{ rec.fields.name }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="card">
+  {% set importable = plan['create']|length + plan['update']|length %}
+  {% if importable > 0 %}
+    <form method="post" action="{{ url_for('data.confirm') }}" style="display:inline">
+      <input type="hidden" name="key" value="{{ key }}">
+      <button class="btn btn-primary" type="submit"
+              onclick="return confirm('确认导入 {{ importable }} 名员工吗？')">
+        确认导入 {{ importable }} 名员工
+      </button>
+    </form>
+    <form method="post" action="{{ url_for('data.cancel') }}" style="display:inline; margin-left:8px">
+      <input type="hidden" name="key" value="{{ key }}">
+      <button class="btn" type="submit">取消</button>
+    </form>
+  {% else %}
+    <p style="color:var(--muted)">没有可导入的行。请修正上面的问题后重新上传。</p>
+    <form method="post" action="{{ url_for('data.cancel') }}">
+      <input type="hidden" name="key" value="{{ key }}">
+      <button class="btn" type="submit">返回</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

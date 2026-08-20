@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}导入结果{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>导入结果</h1>
+  <div>
+    <a class="btn btn-primary" href="{{ url_for('employees.list_view') }}">查看员工列表</a>
+    <a class="btn" href="{{ url_for('data.import_page') }}">继续导入</a>
+  </div>
+</div>
+
+<section class="card">
+  <h2 style="margin-top:0">文件「{{ filename }}」导入完成</h2>
+  <p style="line-height:2">
+    ✅ 新增员工：<strong>{{ result.created }}</strong> 人<br>
+    {% if result.updated %}🔁 更新员工：<strong>{{ result.updated }}</strong> 人<br>{% endif %}
+    ⏭ 跳过（工号已存在）：<strong>{{ result.skipped }}</strong> 行<br>
+    ❌ 出错未导入：<strong>{{ result.errors }}</strong> 行<br>
+    {% if plan.warning_rows %}⚠ 带格式警告导入：<strong>{{ plan.warning_rows|length }}</strong> 行（打开对应员工详情页可见黄色提示，请逐项修改）<br>{% endif %}
+    {% if result.new_dicts %}🏷 自动创建字典项：{{ result.new_dicts }} 个<br>{% endif %}
+    {% if result.new_org_nodes %}🌳 自动创建组织节点：{{ result.new_org_nodes }} 个{% endif %}
+  </p>
+</section>
+
+{% if plan.errors %}
+<section class="card">
+  <h2 style="margin-top:0; color:var(--danger)">未导入的出错行（{{ plan.errors|length }}）</h2>
+  <table class="grid">
+    <thead><tr><th>工作表</th><th>行号</th><th>工号</th><th>姓名</th><th>问题</th></tr></thead>
+    <tbody>
+      {% for rec in plan.errors %}
+      <tr>
+        <td>{{ rec.sheet }}</td>
+        <td>{{ rec.row_no }}</td>
+        <td>{{ rec.fields.emp_no or '—' }}</td>
+        <td>{{ rec.fields.name or '—' }}</td>
+        <td style="color:var(--danger)">{{ rec.problems|join('；') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p style="color:var(--muted); font-size:12px; margin-bottom:0">
+    修正这些问题后可重新上传；已导入的员工不受影响。
+  </p>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}待办提醒{% endblock %}
+
+{% macro emp_link(e) %}
+<a href="{{ url_for('employees.detail_view', emp_id=e.id) }}" style="color:var(--primary);text-decoration:none;font-weight:600">{{ e.name }}</a>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <h1>待办提醒</h1>
+  <span style="color:var(--muted)">统计基准日：{{ today }}（打开页面时实时计算）</span>
+</div>
+
+{% set contract_total = r.contract_expired|length + r.contract_urgent|length + r.contract_soon|length %}
+{% set birthday_total = r.birthdays|length + r.birthdays_upcoming|length %}
+<nav class="jump-nav">
+  <a href="#sec-contract">📄 合同到期 <span class="cnt {% if not contract_total %}zero{% endif %}">{{ contract_total }}</span></a>
+  <a href="#sec-regularize">✅ 转正提醒 <span class="cnt {% if not r.regularize_due|length %}zero{% endif %}">{{ r.regularize_due|length }}</span></a>
+  <a href="#sec-birthday">🎂 生日 <span class="cnt {% if not birthday_total %}zero{% endif %}">{{ birthday_total }}</span></a>
+</nav>
+
+{# ---------------- 合同 ---------------- #}
+<section class="card reminder-section" id="sec-contract">
+  <h2 style="margin-top:0">合同到期提醒</h2>
+
+  {% if r.contract_expired %}
+  <h3 style="color:var(--danger)">⚠ 已过期未处理（{{ r.contract_expired|length }}）</h3>
+  <table class="grid" style="margin-bottom:16px">
+    <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>合同终止时间</th><th>已过期</th></tr></thead>
+    <tbody>
+      {% for e, days in r.contract_expired %}
+      <tr>
+        <td>{{ e.emp_no }}</td>
+        <td>{{ emp_link(e) }}</td>
+        <td>{{ e.org_node.name if e.org_node else '' }}</td>
+        <td>{{ e.contract_end }}</td>
+        <td style="color:var(--danger);font-weight:700">{{ -days }} 天</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if r.contract_urgent %}
+  <h3 style="color:var(--warning)">30 天内到期（{{ r.contract_urgent|length }}）</h3>
+  <table class="grid" style="margin-bottom:16px">
+    <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>合同终止时间</th><th>剩余</th></tr></thead>
+    <tbody>
+      {% for e, days in r.contract_urgent %}
+      <tr>
+        <td>{{ e.emp_no }}</td>
+        <td>{{ emp_link(e) }}</td>
+        <td>{{ e.org_node.name if e.org_node else '' }}</td>
+        <td>{{ e.contract_end }}</td>
+        <td style="color:var(--warning);font-weight:700">{{ days }} 天</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if r.contract_soon %}
+  <h3>60 天内到期（{{ r.contract_soon|length }}）</h3>
+  <table class="grid" style="margin-bottom:16px">
+    <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>合同终止时间</th><th>剩余</th></tr></thead>
+    <tbody>
+      {% for e, days in r.contract_soon %}
+      <tr>
+        <td>{{ e.emp_no }}</td>
+        <td>{{ emp_link(e) }}</td>
+        <td>{{ e.org_node.name if e.org_node else '' }}</td>
+        <td>{{ e.contract_end }}</td>
+        <td>{{ days }} 天</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if not r.contract_expired and not r.contract_urgent and not r.contract_soon %}
+    <p style="color:var(--muted)">最近 60 天内没有合同到期的员工。</p>
+  {% endif %}
+</section>
+
+{# ---------------- 转正 ---------------- #}
+<section class="card reminder-section" id="sec-regularize">
+  <h2 style="margin-top:0">转正提醒（到期前 7 天）</h2>
+  {% if r.regularize_due %}
+  <table class="grid" style="margin-bottom:12px">
+    <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>计划转正日期</th><th>情况</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for e, days in r.regularize_due %}
+      <tr>
+        <td>{{ e.emp_no }}</td>
+        <td>{{ emp_link(e) }}</td>
+        <td>{{ e.org_node.name if e.org_node else '' }}</td>
+        <td>{{ e.regularize_date }}</td>
+        <td>
+          {% if days < 0 %}<span style="color:var(--danger);font-weight:700">已过期待转正 {{ -days }} 天</span>
+          {% elif days == 0 %}<span style="color:var(--warning);font-weight:700">今天到期</span>
+          {% else %}还剩 {{ days }} 天{% endif %}
+        </td>
+        <td><a class="btn btn-sm" href="{{ url_for('employees.detail_view', emp_id=e.id) }}">去转正</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p style="color:var(--muted)">最近 7 天没有需要转正的员工。</p>
+  {% endif %}
+
+  {% if r.regularize_no_date %}
+  <p style="color:var(--warning); font-size:13px">
+    以下试用期员工未填写转正日期（计划转正日），无法提醒，请补充：
+    {% for e in r.regularize_no_date %}
+      <a href="{{ url_for('employees.edit_view', emp_id=e.id) }}" style="color:var(--primary)">{{ e.name }}</a>{{ '、' if not loop.last }}
+    {% endfor %}
+  </p>
+  {% endif %}
+</section>
+
+{# ---------------- 生日 ---------------- #}
+<section class="card reminder-section" id="sec-birthday">
+  <h2 style="margin-top:0">生日提醒（提前 30 天）🎂</h2>
+
+  <h3>今日生日（{{ r.birthdays|length }}）</h3>
+  {% if r.birthdays %}
+  <table class="grid" style="margin-bottom:16px">
+    <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>出生日期</th><th>岁数</th></tr></thead>
+    <tbody>
+      {% for e in r.birthdays %}
+      <tr>
+        <td>{{ e.emp_no }}</td>
+        <td>{{ emp_link(e) }}</td>
+        <td>{{ e.org_node.name if e.org_node else '' }}</td>
+        <td>{{ e.birth_date }}</td>
+        <td>{{ e.age }} 岁</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p style="color:var(--muted)">今天没有过生日的员工。</p>
+  {% endif %}
+
+  <h3>未来 30 天内生日（{{ r.birthdays_upcoming|length }}）</h3>
+  {% if r.birthdays_upcoming %}
+  <table class="grid">
+    <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>今年生日</th><th>还剩</th></tr></thead>
+    <tbody>
+      {% for e, bday, days in r.birthdays_upcoming %}
+      <tr>
+        <td>{{ e.emp_no }}</td>
+        <td>{{ emp_link(e) }}</td>
+        <td>{{ e.org_node.name if e.org_node else '' }}</td>
+        <td>{{ bday }}</td>
+        <td style="font-weight:700">{{ days }} 天</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p style="color:var(--muted)">未来 30 天内没有过生日的员工。</p>
+  {% endif %}
+</section>
+{% endblock %}
